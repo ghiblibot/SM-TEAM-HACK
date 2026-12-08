@@ -1,0 +1,16 @@
+{
+  "name": "SM TEAM HACK 🚫",
+  "short_name": "SM TEAM",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090617",
+  "theme_color": "#090617",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
