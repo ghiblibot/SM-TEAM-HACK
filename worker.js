@@ -24,15 +24,24 @@ function json(data, status = 200) {
   });
 }
 
+// SESSION TOKEN
+
 function base64url(bytes) {
   let binary = "";
-  for (const b of bytes) binary += String.fromCharCode(b);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+
+  return btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
 }
 
 function decode64url(value) {
   const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
   const padded = base64 + "=".repeat((4 - base64.length % 4) % 4);
+
   return Uint8Array.from(atob(padded), c => c.charCodeAt(0));
 }
 
@@ -54,22 +63,29 @@ async function tokenFor(role, secret) {
   };
 
   const data = new TextEncoder().encode(JSON.stringify(payload));
+
   const signature = await crypto.subtle.sign(
     "HMAC",
     await getKey(secret, "sign"),
     data
   );
 
-  return base64url(data) + "." + base64url(new Uint8Array(signature));
+  return (
+    base64url(data) +
+    "." +
+    base64url(new Uint8Array(signature))
+  );
 }
 
 async function verifyToken(req, env) {
   try {
+    if (!env.SESSION_SECRET) return null;
+
     const token = (req.headers.get("authorization") || "")
       .replace(/^Bearer\s+/i, "");
 
     const parts = token.split(".");
-    if (parts.length !== 2 || !env.SESSION_SECRET) return null;
+    if (parts.length !== 2) return null;
 
     const data = decode64url(parts[0]);
     const signature = decode64url(parts[1]);
@@ -83,16 +99,41 @@ async function verifyToken(req, env) {
 
     if (!valid) return null;
 
-    const payload = JSON.parse(new TextDecoder().decode(data));
+    const payload = JSON.parse(
+      new TextDecoder().decode(data)
+    );
 
     if (!payload.exp || payload.exp < Date.now()) return null;
-    if (!["member", "admin"].includes(payload.role)) return null;
+
+    if (!["member", "admin"].includes(payload.role)) {
+      return null;
+    }
 
     return payload;
   } catch {
     return null;
   }
 }
+
+async function requireRole(req, env, role) {
+  const session = await verifyToken(req, env);
+
+  if (!session) {
+    return {
+      error: json({ error: "Invalid or expired session." }, 401)
+    };
+  }
+
+  if (role === "admin" && session.role !== "admin") {
+    return {
+      error: json({ error: "Admin access required." }, 403)
+    };
+  }
+
+  return { session };
+}
+
+// WIN GO MARKET API
 
 async function fetchMarket() {
   const response = await fetch(API_URL, {
@@ -119,11 +160,17 @@ function parseRecord(record) {
   const period = String(record.issueNumber ?? "");
   const number = Number(record.number);
 
-  if (!period || !Number.isInteger(number) || number < 0 || number > 9) {
+  if (
+    !period ||
+    !Number.isInteger(number) ||
+    number < 0 ||
+    number > 9
+  ) {
     return null;
   }
 
   const color = record.color ?? record.colour ?? null;
+
   const resultAt =
     record.openTime ??
     record.createTime ??
@@ -137,65 +184,72 @@ function parseRecord(record) {
     bigSmall: number >= 5 ? "BIG" : "SMALL",
     color: color == null
       ? null
-      : typeof color === "string" ? color : JSON.stringify(color),
+      : typeof color === "string"
+        ? color
+        : JSON.stringify(color),
     resultAt: resultAt == null ? null : String(resultAt)
   };
 }
 
-async function requireRole(req, env, role) {
-  const session = await verifyToken(req, env);
-
-  if (!session) {
-    return { error: json({ error: "Invalid or expired session." }, 401) };
-  }
-
-  if (role === "admin" && session.role !== "admin") {
-    return { error: json({ error: "Admin access required." }, 403) };
-  }
-
-  return { session };
-}
+// SAVE RESULTS AND SETTLE SIGNALS
 
 async function syncMarket(env) {
-  if (!env.DB) throw new Error("D1 database binding DB is missing.");
+  if (!env.DB) {
+    throw new Error("D1 database binding DB is missing.");
+  }
 
   const records = await fetchMarket();
+
   let saved = 0;
   let settled = 0;
   let skipped = 0;
 
   for (const item of records) {
-    const r = parseRecord(item);
+    const result = parseRecord(item);
 
-    if (!r) {
+    if (!result) {
       skipped++;
       continue;
     }
 
     const insert = await env.DB.prepare(`
       INSERT OR IGNORE INTO periods
-      (period_id, result_number, big_small, color_result, result_at, source)
+      (
+        period_id,
+        result_number,
+        big_small,
+        color_result,
+        result_at,
+        source
+      )
       VALUES (?, ?, ?, ?, ?, 'provider')
     `).bind(
-      r.period,
-      r.number,
-      r.bigSmall,
-      r.color,
-      r.resultAt
+      result.period,
+      result.number,
+      result.bigSmall,
+      result.color,
+      result.resultAt
     ).run();
 
-    if (insert.meta?.changes > 0) saved++;
+    if (insert.meta?.changes > 0) {
+      saved++;
+    }
 
     const update = await env.DB.prepare(`
       UPDATE signals
-      SET actual_result = ?,
-          status = CASE
-            WHEN UPPER(prediction) = ? THEN 'WIN'
-            ELSE 'LOSS'
-          END
+      SET
+        actual_result = ?,
+        status = CASE
+          WHEN UPPER(prediction) = ? THEN 'WIN'
+          ELSE 'LOSS'
+        END
       WHERE period_id = ?
         AND UPPER(status) = 'PENDING'
-    `).bind(r.number, r.bigSmall, r.period).run();
+    `).bind(
+      result.number,
+      result.bigSmall,
+      result.period
+    ).run();
 
     settled += update.meta?.changes || 0;
   }
@@ -208,7 +262,10 @@ async function syncMarket(env) {
   };
 }
 
+// MAIN WORKER
+
 export default {
+
   async fetch(req, env) {
     try {
       if (req.method === "OPTIONS") {
@@ -218,16 +275,20 @@ export default {
       const url = new URL(req.url);
       const path = url.pathname;
 
+      // HEALTH CHECK
+
       if (path === "/api/health") {
         return json({
           ok: true,
           service: "SM TEAM HACK API",
           database: env.DB ? "connected" : "not-connected",
-          dataSource: "WinGo 30S API configured"
+          dataSource: "WinGo 30S API configured",
+          cron: "configured"
         });
       }
 
-      // Read-only API test. No database changes.
+      // MARKET API TEST
+
       if (path === "/api/test-market" && req.method === "GET") {
         const records = await fetchMarket();
 
@@ -238,43 +299,63 @@ export default {
         });
       }
 
+      // MEMBER LOGIN
+
       if (path === "/api/login" && req.method === "POST") {
         if (!env.MEMBER_PASSWORD || !env.SESSION_SECRET) {
-          return json({ error: "Member login secrets are not configured." }, 503);
+          return json({
+            error: "Member login secrets are not configured."
+          }, 503);
         }
 
         const body = await req.json();
 
         if (body.password !== env.MEMBER_PASSWORD) {
-          return json({ error: "Incorrect member password." }, 401);
+          return json({
+            error: "Incorrect member password."
+          }, 401);
         }
 
         return json({
           role: "member",
-          token: await tokenFor("member", env.SESSION_SECRET)
+          token: await tokenFor(
+            "member",
+            env.SESSION_SECRET
+          )
         });
       }
 
+      // ADMIN LOGIN
+
       if (path === "/api/admin/login" && req.method === "POST") {
         if (!env.ADMIN_PASSWORD || !env.SESSION_SECRET) {
-          return json({ error: "Admin login secrets are not configured." }, 503);
+          return json({
+            error: "Admin login secrets are not configured."
+          }, 503);
         }
 
         const body = await req.json();
 
         if (body.password !== env.ADMIN_PASSWORD) {
-          return json({ error: "Incorrect admin password." }, 401);
+          return json({
+            error: "Incorrect admin password."
+          }, 401);
         }
 
         return json({
           role: "admin",
-          token: await tokenFor("admin", env.SESSION_SECRET)
+          token: await tokenFor(
+            "admin",
+            env.SESSION_SECRET
+          )
         });
       }
 
-      // Admin-only database synchronization.
+      // MANUAL ADMIN SYNC
+
       if (path === "/api/market/sync" && req.method === "POST") {
         const auth = await requireRole(req, env, "admin");
+
         if (auth.error) return auth.error;
 
         return json({
@@ -283,8 +364,11 @@ export default {
         });
       }
 
+      // MEMBER SUMMARY
+
       if (path === "/api/member/summary" && req.method === "GET") {
         const auth = await requireRole(req, env, "member");
+
         if (auth.error) return auth.error;
 
         if (!env.DB) {
@@ -292,18 +376,29 @@ export default {
         }
 
         const history = await env.DB.prepare(`
-          SELECT period_id, result_number, big_small, color_result, result_at
+          SELECT
+            period_id,
+            result_number,
+            big_small,
+            color_result,
+            result_at
           FROM periods
           ORDER BY rowid DESC
           LIMIT 10
         `).all();
 
         const signals = await env.DB.prepare(`
-          SELECT s.period_id, s.prediction, s.confidence,
-                 s.actual_result, s.status, s.created_at,
-                 p.big_small
+          SELECT
+            s.period_id,
+            s.prediction,
+            s.confidence,
+            s.actual_result,
+            s.status,
+            s.created_at,
+            p.big_small
           FROM signals s
-          LEFT JOIN periods p ON p.period_id = s.period_id
+          LEFT JOIN periods p
+            ON p.period_id = s.period_id
           ORDER BY s.id DESC
           LIMIT 10
         `).all();
@@ -313,22 +408,40 @@ export default {
           signal: signals.results?.[0] || null,
           history: history.results || [],
           signals: signals.results || [],
-          notice: "Live predictions are not enabled until the prediction engine is configured."
+          notice: "Prediction engine is not configured yet."
         });
       }
 
+      // ADMIN SUMMARY
+
       if (path === "/api/admin/summary" && req.method === "GET") {
         const auth = await requireRole(req, env, "admin");
+
         if (auth.error) return auth.error;
 
         if (!env.DB) {
           return json({ error: "Database not connected." }, 503);
         }
 
-        const [periods, signals, devices, outcomes] = await Promise.all([
-          env.DB.prepare("SELECT COUNT(*) AS total FROM periods").first(),
-          env.DB.prepare("SELECT COUNT(*) AS total FROM signals").first(),
-          env.DB.prepare("SELECT COUNT(*) AS total FROM devices").first(),
+        const [
+          periods,
+          signals,
+          devices,
+          outcomes
+        ] = await Promise.all([
+
+          env.DB.prepare(
+            "SELECT COUNT(*) AS total FROM periods"
+          ).first(),
+
+          env.DB.prepare(
+            "SELECT COUNT(*) AS total FROM signals"
+          ).first(),
+
+          env.DB.prepare(
+            "SELECT COUNT(*) AS total FROM devices"
+          ).first(),
+
           env.DB.prepare(`
             SELECT
               SUM(CASE WHEN status = 'WIN' THEN 1 ELSE 0 END) AS wins,
@@ -336,6 +449,7 @@ export default {
               SUM(CASE WHEN status = 'PENDING' THEN 1 ELSE 0 END) AS pending
             FROM signals
           `).first()
+
         ]);
 
         return json({
@@ -356,6 +470,30 @@ export default {
         detail: String(error?.message || error)
       }, 500);
     }
-  }
-};
+  },
 
+  // AUTOMATIC CRON SYNC
+
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(
+      (async () => {
+        try {
+          const result = await syncMarket(env);
+
+          console.log(
+            "WinGo Auto Sync:",
+            JSON.stringify(result)
+          );
+
+        } catch (error) {
+          console.error(
+            "WinGo Auto Sync failed:",
+            String(error?.message || error)
+          );
+        }
+      })()
+    );
+  }
+
+};
+    
