@@ -7,3 +7,4 @@ compatibility_date = "2026-12-08"
 binding = "DB"
 database_name = "sm-team-hack-db"
 database_id = "1cc178e1-5f45-4fd4-a05b-5cc989ac21b5"
+crons = ["* * * * *"]
