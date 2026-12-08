@@ -1,129 +1,361 @@
 
-const json = (data, status = 200) =>
-  new Response(JSON.stringify(data), {
+const API_URL =
+  "https://draw.ar-lottery01.com/WinGo/WinGo_30S/GetHistoryIssuePage.json";
+
+const API_HEADERS = {
+  "User-Agent": "Mozilla/5.0",
+  "Referer": "https://dkwin.org/"
+};
+
+const CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-headers": "content-type,authorization",
+  "access-control-allow-methods": "GET,POST,OPTIONS"
+};
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
     status,
     headers: {
+      ...CORS,
       "content-type": "application/json",
-      "cache-control": "no-store",
-      "access-control-allow-origin": "*",
-      "access-control-allow-headers": "content-type,authorization",
-      "access-control-allow-methods": "GET,POST,OPTIONS"
+      "cache-control": "no-store"
     }
   });
+}
 
-async function tokenFor(role, secret) {
-  const raw = role + ":" + Date.now() + ":" + crypto.randomUUID();
+function base64url(bytes) {
+  let binary = "";
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
 
-  const key = await crypto.subtle.importKey(
+function decode64url(value) {
+  const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = base64 + "=".repeat((4 - base64.length % 4) % 4);
+  return Uint8Array.from(atob(padded), c => c.charCodeAt(0));
+}
+
+async function getKey(secret, usage) {
+  return crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(secret),
     { name: "HMAC", hash: "SHA-256" },
     false,
-    ["sign"]
+    [usage]
   );
+}
 
-  const sig = await crypto.subtle.sign(
+async function tokenFor(role, secret) {
+  const payload = {
+    role,
+    exp: Date.now() + 12 * 60 * 60 * 1000,
+    id: crypto.randomUUID()
+  };
+
+  const data = new TextEncoder().encode(JSON.stringify(payload));
+  const signature = await crypto.subtle.sign(
     "HMAC",
-    key,
-    new TextEncoder().encode(raw)
+    await getKey(secret, "sign"),
+    data
   );
 
-  const hex = Array.from(new Uint8Array(sig))
-    .map(x => x.toString(16).padStart(2, "0"))
-    .join("");
+  return base64url(data) + "." + base64url(new Uint8Array(signature));
+}
 
-  return btoa(raw + "." + hex);
+async function verifyToken(req, env) {
+  try {
+    const token = (req.headers.get("authorization") || "")
+      .replace(/^Bearer\s+/i, "");
+
+    const parts = token.split(".");
+    if (parts.length !== 2 || !env.SESSION_SECRET) return null;
+
+    const data = decode64url(parts[0]);
+    const signature = decode64url(parts[1]);
+
+    const valid = await crypto.subtle.verify(
+      "HMAC",
+      await getKey(env.SESSION_SECRET, "verify"),
+      signature,
+      data
+    );
+
+    if (!valid) return null;
+
+    const payload = JSON.parse(new TextDecoder().decode(data));
+
+    if (!payload.exp || payload.exp < Date.now()) return null;
+    if (!["member", "admin"].includes(payload.role)) return null;
+
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchMarket() {
+  const response = await fetch(API_URL, {
+    method: "GET",
+    headers: API_HEADERS,
+    signal: AbortSignal.timeout(15000)
+  });
+
+  if (!response.ok) {
+    throw new Error("Market API HTTP " + response.status);
+  }
+
+  const result = await response.json();
+  const records = result?.data?.list;
+
+  if (!Array.isArray(records)) {
+    throw new Error("Unexpected API response: data.list not found");
+  }
+
+  return records;
+}
+
+function parseRecord(record) {
+  const period = String(record.issueNumber ?? "");
+  const number = Number(record.number);
+
+  if (!period || !Number.isInteger(number) || number < 0 || number > 9) {
+    return null;
+  }
+
+  const color = record.color ?? record.colour ?? null;
+  const resultAt =
+    record.openTime ??
+    record.createTime ??
+    record.drawTime ??
+    record.time ??
+    null;
+
+  return {
+    period,
+    number,
+    bigSmall: number >= 5 ? "BIG" : "SMALL",
+    color: color == null
+      ? null
+      : typeof color === "string" ? color : JSON.stringify(color),
+    resultAt: resultAt == null ? null : String(resultAt)
+  };
+}
+
+async function requireRole(req, env, role) {
+  const session = await verifyToken(req, env);
+
+  if (!session) {
+    return { error: json({ error: "Invalid or expired session." }, 401) };
+  }
+
+  if (role === "admin" && session.role !== "admin") {
+    return { error: json({ error: "Admin access required." }, 403) };
+  }
+
+  return { session };
+}
+
+async function syncMarket(env) {
+  if (!env.DB) throw new Error("D1 database binding DB is missing.");
+
+  const records = await fetchMarket();
+  let saved = 0;
+  let settled = 0;
+  let skipped = 0;
+
+  for (const item of records) {
+    const r = parseRecord(item);
+
+    if (!r) {
+      skipped++;
+      continue;
+    }
+
+    const insert = await env.DB.prepare(`
+      INSERT OR IGNORE INTO periods
+      (period_id, result_number, big_small, color_result, result_at, source)
+      VALUES (?, ?, ?, ?, ?, 'provider')
+    `).bind(
+      r.period,
+      r.number,
+      r.bigSmall,
+      r.color,
+      r.resultAt
+    ).run();
+
+    if (insert.meta?.changes > 0) saved++;
+
+    const update = await env.DB.prepare(`
+      UPDATE signals
+      SET actual_result = ?,
+          status = CASE
+            WHEN UPPER(prediction) = ? THEN 'WIN'
+            ELSE 'LOSS'
+          END
+      WHERE period_id = ?
+        AND UPPER(status) = 'PENDING'
+    `).bind(r.number, r.bigSmall, r.period).run();
+
+    settled += update.meta?.changes || 0;
+  }
+
+  return {
+    received: records.length,
+    saved,
+    settled,
+    skipped
+  };
 }
 
 export default {
   async fetch(req, env) {
-    if (req.method === "OPTIONS") {
-      return new Response(null, {
-        headers: {
-          "access-control-allow-origin": "*",
-          "access-control-allow-headers": "content-type,authorization",
-          "access-control-allow-methods": "GET,POST,OPTIONS"
-        }
-      });
-    }
-
-    const url = new URL(req.url);
-    const path = url.pathname;
-
-    if (path === "/api/health") {
-      return json({
-        ok: true,
-        service: "SM TEAM HACK API",
-        database: env.DB ? "connected" : "not-connected",
-        dataSource: "not-connected"
-      });
-    }
-
-    if (path === "/api/login" && req.method === "POST") {
-      const b = await req.json();
-
-      if (!env.MEMBER_PASSWORD) {
-        return json({ error: "Member password is not configured." }, 503);
+    try {
+      if (req.method === "OPTIONS") {
+        return new Response(null, { headers: CORS });
       }
 
-      if (b.password !== env.MEMBER_PASSWORD) {
+      const url = new URL(req.url);
+      const path = url.pathname;
+
+      if (path === "/api/health") {
         return json({
-          error: "Sorry! Your password is incorrect. Please try again."
-        }, 401);
+          ok: true,
+          service: "SM TEAM HACK API",
+          database: env.DB ? "connected" : "not-connected",
+          dataSource: "WinGo 30S API configured"
+        });
       }
 
-      if (!env.SESSION_SECRET) {
-        return json({ error: "Session secret is not configured." }, 503);
+      // Read-only API test. No database changes.
+      if (path === "/api/test-market" && req.method === "GET") {
+        const records = await fetchMarket();
+
+        return json({
+          ok: true,
+          total: records.length,
+          sample: records.slice(0, 3)
+        });
       }
 
+      if (path === "/api/login" && req.method === "POST") {
+        if (!env.MEMBER_PASSWORD || !env.SESSION_SECRET) {
+          return json({ error: "Member login secrets are not configured." }, 503);
+        }
+
+        const body = await req.json();
+
+        if (body.password !== env.MEMBER_PASSWORD) {
+          return json({ error: "Incorrect member password." }, 401);
+        }
+
+        return json({
+          role: "member",
+          token: await tokenFor("member", env.SESSION_SECRET)
+        });
+      }
+
+      if (path === "/api/admin/login" && req.method === "POST") {
+        if (!env.ADMIN_PASSWORD || !env.SESSION_SECRET) {
+          return json({ error: "Admin login secrets are not configured." }, 503);
+        }
+
+        const body = await req.json();
+
+        if (body.password !== env.ADMIN_PASSWORD) {
+          return json({ error: "Incorrect admin password." }, 401);
+        }
+
+        return json({
+          role: "admin",
+          token: await tokenFor("admin", env.SESSION_SECRET)
+        });
+      }
+
+      // Admin-only database synchronization.
+      if (path === "/api/market/sync" && req.method === "POST") {
+        const auth = await requireRole(req, env, "admin");
+        if (auth.error) return auth.error;
+
+        return json({
+          ok: true,
+          ...await syncMarket(env)
+        });
+      }
+
+      if (path === "/api/member/summary" && req.method === "GET") {
+        const auth = await requireRole(req, env, "member");
+        if (auth.error) return auth.error;
+
+        if (!env.DB) {
+          return json({ error: "Database not connected." }, 503);
+        }
+
+        const history = await env.DB.prepare(`
+          SELECT period_id, result_number, big_small, color_result, result_at
+          FROM periods
+          ORDER BY rowid DESC
+          LIMIT 10
+        `).all();
+
+        const signals = await env.DB.prepare(`
+          SELECT s.period_id, s.prediction, s.confidence,
+                 s.actual_result, s.status, s.created_at,
+                 p.big_small
+          FROM signals s
+          LEFT JOIN periods p ON p.period_id = s.period_id
+          ORDER BY s.id DESC
+          LIMIT 10
+        `).all();
+
+        return json({
+          nextPeriod: null,
+          signal: signals.results?.[0] || null,
+          history: history.results || [],
+          signals: signals.results || [],
+          notice: "Live predictions are not enabled until the prediction engine is configured."
+        });
+      }
+
+      if (path === "/api/admin/summary" && req.method === "GET") {
+        const auth = await requireRole(req, env, "admin");
+        if (auth.error) return auth.error;
+
+        if (!env.DB) {
+          return json({ error: "Database not connected." }, 503);
+        }
+
+        const [periods, signals, devices, outcomes] = await Promise.all([
+          env.DB.prepare("SELECT COUNT(*) AS total FROM periods").first(),
+          env.DB.prepare("SELECT COUNT(*) AS total FROM signals").first(),
+          env.DB.prepare("SELECT COUNT(*) AS total FROM devices").first(),
+          env.DB.prepare(`
+            SELECT
+              SUM(CASE WHEN status = 'WIN' THEN 1 ELSE 0 END) AS wins,
+              SUM(CASE WHEN status = 'LOSS' THEN 1 ELSE 0 END) AS losses,
+              SUM(CASE WHEN status = 'PENDING' THEN 1 ELSE 0 END) AS pending
+            FROM signals
+          `).first()
+        ]);
+
+        return json({
+          periods: periods?.total || 0,
+          signals: signals?.total || 0,
+          devices: devices?.total || 0,
+          wins: outcomes?.wins || 0,
+          losses: outcomes?.losses || 0,
+          pending: outcomes?.pending || 0
+        });
+      }
+
+      return json({ error: "Not found" }, 404);
+
+    } catch (error) {
       return json({
-        role: "member",
-        token: await tokenFor("member", env.SESSION_SECRET)
-      });
+        error: "Server error",
+        detail: String(error?.message || error)
+      }, 500);
     }
-
-    if (path === "/api/admin/login" && req.method === "POST") {
-      const b = await req.json();
-
-      if (!env.ADMIN_PASSWORD) {
-        return json({ error: "Admin password is not configured." }, 503);
-      }
-
-      if (b.password !== env.ADMIN_PASSWORD) {
-        return json({ error: "Admin password incorrect." }, 401);
-      }
-
-      if (!env.SESSION_SECRET) {
-        return json({ error: "Session secret is not configured." }, 503);
-      }
-
-      return json({
-        role: "admin",
-        token: await tokenFor("admin", env.SESSION_SECRET)
-      });
-    }
-
-    if (path === "/api/member/summary") {
-      return json({
-        nextPeriod: null,
-        signal: null,
-        history: [],
-        notice: "Market data provider is not connected yet."
-      });
-    }
-
-    if (path === "/api/admin/summary") {
-      return json({
-        periods: 0,
-        signals: 0,
-        devices: 0,
-        wins: 0,
-        losses: 0,
-        pending: 0
-      });
-    }
-
-    return json({ error: "Not found" }, 404);
   }
 };
-                    
+
