@@ -29,3 +29,4 @@ function renderRows(selector,rows,keys){const body=$(selector);body.innerHTML=''
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e});
 $('#installBtn').onclick=async()=>{if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null}else alert('Use your browser menu → Add to Home screen.');$('#menu').classList.add('hidden')};
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+
