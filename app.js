@@ -1,4 +1,4 @@
-const API_BASE='https://sm-team-hack.akifahmmedmubinsardar.workers.dev';
+const API_BASE='https://sm-team-hack-test-api.mdmubinsardar615.workers.dev';
 const $=s=>document.querySelector(s);
 const passwordInput=$('#password'),passwordToggle=$('#togglePassword');
 if(passwordInput&&passwordToggle){
@@ -38,3 +38,37 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(
 // Play the restored intro sequence once per page load; existing login/API logic stays intact.
 document.documentElement.classList.add('intro-playing');
 window.addEventListener('load',()=>{window.setTimeout(()=>document.documentElement.classList.remove('intro-playing'),5600)},{once:true});
+
+/* Test-site visual, audio and voice feedback */
+(()=>{
+ const avatar=document.querySelector('.login-avatar');
+ if(avatar){avatar.src='/mascot.svg';avatar.alt='SM TEAM BD masked mascot';}
+ const frame=document.querySelector('.photo-frame');
+ if(frame){frame.style.opacity='1';frame.style.animation='none';}
+ const style=document.createElement('style');
+ style.textContent=`.sound-toggle{border:1px solid #37e7ff99;border-radius:999px;background:#11132a;color:#baf8ff;padding:7px 11px;font-size:10px;font-weight:900;letter-spacing:1px;cursor:pointer;box-shadow:0 0 12px #37e7ff33}.login-welcome{justify-content:space-between!important;padding:0 12px}.login-welcome .sound-toggle{margin-left:auto}.topbar .sound-toggle{margin-left:auto;margin-right:10px}.login-avatar{object-fit:contain!important;background:linear-gradient(145deg,#17102d,#07101f)}`;
+ document.head.appendChild(style);
+ let soundOn=localStorage.getItem('sm_team_sound')!=='off',audio=null,lastSpoken='';
+ const AC=window.AudioContext||window.webkitAudioContext;
+ function tone(freq=660){if(!soundOn||!AC)return;try{audio=audio||new AC();if(audio.state==='suspended')audio.resume();const o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(.0001,audio.currentTime);g.gain.exponentialRampToValueAtTime(.045,audio.currentTime+.025);g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+.19);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.2)}catch{}}
+ function speak(message){if(!soundOn||!('speechSynthesis'in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(message);u.lang='en-US';u.rate=.94;u.pitch=1;speechSynthesis.speak(u)}catch{}}
+ function paint(){document.querySelectorAll('[data-sound-toggle]').forEach(b=>{b.textContent=soundOn?'SOUND: ON':'SOUND: OFF';b.setAttribute('aria-pressed',String(soundOn));});}
+ function addToggle(parent){if(!parent||parent.querySelector('[data-sound-toggle]'))return;const b=document.createElement('button');b.type='button';b.className='sound-toggle';b.dataset.soundToggle='1';b.onclick=()=>{soundOn=!soundOn;localStorage.setItem('sm_team_sound',soundOn?'on':'off');if(!soundOn&&'speechSynthesis'in window)speechSynthesis.cancel();paint();if(soundOn){tone(780);speak('Sound alerts enabled')}};parent.appendChild(b);}
+ addToggle(document.querySelector('.login-welcome'));
+ addToggle(document.querySelector('.topbar'));
+ paint();
+ const nativeFetch=window.fetch.bind(window);
+ window.fetch=async(input,init)=>{
+  const response=await nativeFetch(input,init);
+  const url=typeof input==='string'?input:(input&&input.url)||'';
+  if(url.includes('/api/login'))response.clone().json().then(data=>{if(response.ok){tone(880);speak(data.role==='admin'?'Admin access granted':'Welcome. Member access granted')}else{tone(230);speak(data.error==='Incorrect password.'?'Incorrect password':data.error||'Login failed')} }).catch(()=>{});
+  if(url.includes('/api/member/summary'))response.clone().json().then(data=>{
+   if(typeof renderRows==='function')renderRows('#activityRows',data.signals||[],['period','prediction','actual_number','status']);
+   const s=data.signal;if(!s)return;const key=[s.period_id,s.prediction,s.status].join('|');if(key===lastSpoken)return;lastSpoken=key;
+   if(String(s.status).toUpperCase()==='WIN'){tone(920);speak('You win')}
+   else if(String(s.status).toUpperCase()==='LOSS'){tone(260);speak('Signal result. Loss')}
+   else{const high=String(s.confidence||'').toUpperCase().includes('HIGH');tone(high?840:610);speak((high?'High confidence':'Normal confidence')+' signal. '+String(s.prediction||''))}
+  }).catch(()=>{});
+  return response;
+ };
+})();
