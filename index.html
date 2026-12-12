@@ -26,12 +26,15 @@
   <main>
     <section id="loginView" class="login-wrap">
       <div class="hero-orbit"><div class="orbit"></div><div class="hood">⌘</div><span class="spark s1">✦</span><span class="spark s2">✧</span></div>
-      <p class="eyebrow">SECURE ACCESS</p>
-      <h1>WELCOME TO <span>SM TEAM BD</span></h1>
-      <p class="muted">Enter your access password to continue.</p>
+      <p class="eyebrow login-prompt">PLEASE ENTER PASSWORD</p>
       <form id="loginForm" class="panel login-panel">
         <label for="password">PASSWORD</label>
-        <input id="password" type="password" autocomplete="current-password" placeholder="Enter password" required>
+        <div class="password-field">
+          <input id="password" type="password" autocomplete="current-password" placeholder="Enter password" required>
+          <button id="togglePassword" class="password-toggle" type="button" aria-label="Show password" aria-pressed="false" title="Show password">
+            <svg class="eye-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
         <button class="primary" type="submit">UNLOCK ACCESS <span>↗</span></button>
         <a class="text-link" href="https://t.me/akifahmmed12_2_0" target="_blank" rel="noreferrer">GET PASSWORD</a>
         <p id="loginMsg" class="message"></p>
