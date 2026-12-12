@@ -30,3 +30,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPro
 $('#installBtn').onclick=async()=>{if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null}else alert('Use your browser menu → Add to Home screen.');$('#menu').classList.add('hidden')};
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 
+
+// Play the restored intro sequence once per page load; existing login/API logic stays intact.
+document.documentElement.classList.add('intro-playing');
+window.addEventListener('load',()=>{window.setTimeout(()=>document.documentElement.classList.remove('intro-playing'),5600)},{once:true});
