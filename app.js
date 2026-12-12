@@ -12,9 +12,11 @@ if(passwordInput&&passwordToggle){
 
 const loginView=$('#loginView'),dashboardView=$('#dashboardView'),adminView=$('#adminView');
 let deferredPrompt=null, sessionSignals=[];
+// Keep dashboard overflow menu out of the login interface.
+$('#menuBtn').hidden=!loginView.classList.contains('hidden');
 const messages=['WELCOME TO SM TEAM HACK BD!','Always follow your six-step strategy.','Do not be greedy. Play with discipline and avoid unnecessary risks.','AI-based signals are not fully reliable and do not guarantee wins. Use your own judgment.'];
 let msgIndex=0;
-function show(view){[loginView,dashboardView,adminView].forEach(v=>v.classList.add('hidden'));view.classList.remove('hidden')}
+function show(view){[loginView,dashboardView,adminView].forEach(v=>v.classList.add('hidden'));view.classList.remove('hidden');const onLogin=view===loginView;$('#menuBtn').hidden=onLogin;if(onLogin)$('#menu').classList.add('hidden')}
 function deviceInfo(){const ua=navigator.userAgent;let platform=/Android/i.test(ua)?'Android device':/iPhone|iPad/i.test(ua)?'iOS device':/Windows/i.test(ua)?'Windows device':'Browser device';$('#deviceName').textContent=platform;$('#devicePlatform').textContent=navigator.platform+' • '+platform+' (best-effort browser information)'}
 function rotateMessage(){if(!$('#tickerText'))return;$('#tickerText').textContent=messages[msgIndex++%messages.length]}
 setInterval(rotateMessage,5000);
