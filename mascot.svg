@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" role="img" aria-labelledby="title desc">
+<title id="title">SM TEAM BD mascot</title><desc id="desc">A masked cartoon character wearing a black cap, white SM TEAM BD vest, black trousers and white shoes beside a dark backpack.</desc>
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#201044"/><stop offset=".52" stop-color="#0a1930"/><stop offset="1" stop-color="#07101f"/></linearGradient>
+ <linearGradient id="vest" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#b8c5d4"/></linearGradient>
+ <linearGradient id="bag" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#38205c"/><stop offset="1" stop-color="#090b19"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="9"/></filter>
+</defs>
+<rect width="480" height="480" rx="36" fill="url(#bg)"/>
+<circle cx="240" cy="205" r="155" fill="#24dfff" opacity=".12" filter="url(#glow)"/>
+<circle cx="240" cy="205" r="144" fill="none" stroke="#4deaff" stroke-opacity=".45" stroke-width="2"/>
+<path d="M44 393 Q240 350 436 393" fill="none" stroke="#3de6ff" stroke-opacity=".35" stroke-width="3"/>
+<!-- backpack -->
+<g transform="translate(320 265)">
+ <path d="M24 34 Q22 3 58 3 Q95 3 95 36 L101 132 Q101 153 82 155 L18 155 Q-2 153 2 132Z" fill="url(#bag)" stroke="#a855f7" stroke-width="5"/>
+ <path d="M38 13 Q58 -8 80 14" fill="none" stroke="#c49bff" stroke-width="7" stroke-linecap="round"/>
+ <path d="M14 72 Q50 58 91 72 L94 118 Q51 130 8 118Z" fill="#17102b" stroke="#37e7ff" stroke-opacity=".8" stroke-width="3"/>
+ <path d="M22 78 L82 78" stroke="#a855f7" stroke-width="4" stroke-linecap="round"/>
+ <circle cx="52" cy="96" r="5" fill="#37e7ff"/>
+</g>
+<!-- legs and shoes -->
+<path d="M173 322 L169 408 Q168 425 187 428 L218 428 Q229 425 224 411 L218 325Z" fill="#11131d" stroke="#34394d" stroke-width="4"/>
+<path d="M242 322 L247 408 Q248 425 230 428 L201 428 Q190 425 195 411 L198 325Z" fill="#090d18" stroke="#34394d" stroke-width="4"/>
+<path d="M166 408 Q151 411 145 429 Q143 442 159 446 L213 446 Q229 441 222 427 L211 415Z" fill="#f5f7ff" stroke="#8ca1b8" stroke-width="4"/>
+<path d="M196 415 Q218 408 239 416 L255 431 Q261 444 246 447 L195 447 Q180 444 184 430Z" fill="#f5f7ff" stroke="#8ca1b8" stroke-width="4"/>
+<path d="M151 435 L215 435 M194 436 L250 436" stroke="#37e7ff" stroke-width="3" stroke-linecap="round"/>
+<!-- arms -->
+<path d="M164 205 Q139 223 130 273 L116 326 Q111 344 128 349 Q145 352 151 334 L178 270Z" fill="#bd8c78" stroke="#805b52" stroke-width="4"/>
+<path d="M284 205 Q309 224 321 271 L335 323 Q339 342 322 348 Q305 351 300 332 L273 270Z" fill="#bd8c78" stroke="#805b52" stroke-width="4"/>
+<!-- vest torso -->
+<path d="M168 170 Q188 153 207 158 L240 166 L273 158 Q296 160 310 180 L294 321 Q240 340 184 321Z" fill="url(#vest)" stroke="#8ea2b9" stroke-width="5"/>
+<path d="M207 160 L239 198 L273 160" fill="none" stroke="#8797aa" stroke-width="5"/>
+<path d="M240 198 L240 320" stroke="#8fa1b4" stroke-width="3"/>
+<rect x="192" y="233" width="96" height="42" rx="7" fill="#101626"/>
+<text x="240" y="250" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-size="11" font-weight="900" letter-spacing="1">SM TEAM</text>
+<text x="240" y="265" text-anchor="middle" fill="#37e7ff" font-family="Arial,sans-serif" font-size="12" font-weight="900" letter-spacing="2">BD</text>
+<!-- neck and head -->
+<path d="M219 145 L219 174 Q240 188 261 174 L261 145Z" fill="#b9826e"/>
+<ellipse cx="240" cy="111" rx="57" ry="66" fill="#c9967f" stroke="#805b52" stroke-width="4"/>
+<!-- cap -->
+<path d="M181 92 Q183 37 240 34 Q299 36 300 92 L282 97 Q240 77 197 98Z" fill="#070a12" stroke="#343b4c" stroke-width="5"/>
+<path d="M174 91 Q239 74 306 94 Q315 100 301 107 Q236 96 177 109 Q162 104 174 91Z" fill="#111725" stroke="#555e70" stroke-width="4"/>
+<text x="241" y="80" text-anchor="middle" fill="#37e7ff" font-family="Arial,sans-serif" font-size="12" font-weight="900">SM</text>
+<!-- mask and eyes -->
+<path d="M189 117 Q240 101 291 117 L282 151 Q240 171 198 151Z" fill="#10131d" stroke="#444d60" stroke-width="4"/>
+<path d="M202 120 Q216 111 230 120 M250 120 Q265 111 278 120" fill="none" stroke="#eafaff" stroke-width="5" stroke-linecap="round"/>
+<circle cx="216" cy="121" r="3" fill="#37e7ff"/><circle cx="264" cy="121" r="3" fill="#37e7ff"/>
+<path d="M203 148 Q240 160 277 148" fill="none" stroke="#69758a" stroke-width="3"/>
+<!-- highlights -->
+<path d="M90 85 L100 66 L110 85 L130 95 L110 105 L100 124 L90 105 L70 95Z" fill="#37e7ff" opacity=".8"/>
+<path d="M374 176 L382 160 L390 176 L406 184 L390 192 L382 208 L374 192 L358 184Z" fill="#b879ff" opacity=".8"/>
+<text x="240" y="468" text-anchor="middle" fill="#a9c7e8" font-family="Arial,sans-serif" font-size="10" letter-spacing="3">SM TEAM HACK</text>
+</svg>
