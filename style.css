@@ -57,3 +57,13 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opac
 .login-panel{animation:panel-rise .9s 4.3s both}
 @keyframes panel-rise{from{opacity:.35;transform:translateY(22px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
+
+/* Small login-only additions; dashboard layout remains unchanged. */
+.login-welcome{margin:0 auto 14px;max-width:440px;text-align:center;display:flex;align-items:center;justify-content:center;gap:10px;min-height:38px}
+.join-channel-note{margin:12px 0 8px;text-align:center;font-size:12px;color:var(--muted,#b8b2ce);line-height:1.5}
+.login-social-links{display:flex;justify-content:center;align-items:center;gap:14px;margin:10px 0 2px}
+.login-social{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;text-decoration:none;border:1px solid #48d9ff99;background:linear-gradient(145deg,#15122d,#090817);box-shadow:0 0 14px #37e7ff44;color:#fff;transition:transform .2s,box-shadow .2s}
+.login-social span{font-size:18px;font-weight:800}
+.login-social:hover{transform:translateY(-3px) scale(1.06);box-shadow:0 0 20px #37e7ff88}
+.telegram-social{background:linear-gradient(145deg,#168acb,#07558b)}
+.support-social{background:linear-gradient(145deg,#7545c9,#30205c)}
