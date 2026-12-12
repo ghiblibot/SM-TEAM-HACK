@@ -1,4 +1,15 @@
 const $=s=>document.querySelector(s);
+const passwordInput=$('#password'),passwordToggle=$('#togglePassword');
+if(passwordInput&&passwordToggle){
+  passwordToggle.addEventListener('click',()=>{
+    const reveal=passwordInput.type==='password';
+    passwordInput.type=reveal?'text':'password';
+    passwordToggle.setAttribute('aria-label',reveal?'Hide password':'Show password');
+    passwordToggle.setAttribute('aria-pressed',String(reveal));
+    passwordToggle.title=reveal?'Hide password':'Show password';
+  });
+}
+
 const loginView=$('#loginView'),dashboardView=$('#dashboardView'),adminView=$('#adminView');
 let deferredPrompt=null, sessionSignals=[];
 const messages=['WELCOME TO SM TEAM HACK BD!','Always follow your six-step strategy.','Do not be greedy. Play with discipline and avoid unnecessary risks.','AI-based signals are not fully reliable and do not guarantee wins. Use your own judgment.'];
