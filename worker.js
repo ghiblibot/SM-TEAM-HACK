@@ -299,55 +299,34 @@ export default {
         });
       }
 
-      // MEMBER LOGIN
+      // SINGLE PASSWORD LOGIN: ADMIN OR MEMBER ROLE
 
       if (path === "/api/login" && req.method === "POST") {
-        if (!env.MEMBER_PASSWORD || !env.SESSION_SECRET) {
+        if (!env.MEMBER_PASSWORD || !env.ADMIN_PASSWORD || !env.SESSION_SECRET) {
           return json({
-            error: "Member login secrets are not configured."
+            error: "Login secrets are not fully configured."
           }, 503);
         }
 
         const body = await req.json();
+        const password = typeof body.password === "string" ? body.password : "";
 
-        if (body.password !== env.MEMBER_PASSWORD) {
+        let role = null;
+        if (password === env.ADMIN_PASSWORD) {
+          role = "admin";
+        } else if (password === env.MEMBER_PASSWORD) {
+          role = "member";
+        }
+
+        if (!role) {
           return json({
-            error: "Incorrect member password."
+            error: "Incorrect password."
           }, 401);
         }
 
         return json({
-          role: "member",
-          token: await tokenFor(
-            "member",
-            env.SESSION_SECRET
-          )
-        });
-      }
-
-      // ADMIN LOGIN
-
-      if (path === "/api/admin/login" && req.method === "POST") {
-        if (!env.ADMIN_PASSWORD || !env.SESSION_SECRET) {
-          return json({
-            error: "Admin login secrets are not configured."
-          }, 503);
-        }
-
-        const body = await req.json();
-
-        if (body.password !== env.ADMIN_PASSWORD) {
-          return json({
-            error: "Incorrect admin password."
-          }, 401);
-        }
-
-        return json({
-          role: "admin",
-          token: await tokenFor(
-            "admin",
-            env.SESSION_SECRET
-          )
+          role,
+          token: await tokenFor(role, env.SESSION_SECRET)
         });
       }
 
