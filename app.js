@@ -68,3 +68,5 @@ window.addEventListener('load',()=>{window.setTimeout(()=>document.documentEleme
   return response;
  };
 })();
+
+// Pages build trigger: SM TEAM HACK 1.
