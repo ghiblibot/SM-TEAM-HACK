@@ -46,7 +46,7 @@ window.addEventListener('load',()=>{window.setTimeout(()=>document.documentEleme
  const frame=document.querySelector('.photo-frame');
  if(frame){frame.style.opacity='1';frame.style.animation='none';}
  const style=document.createElement('style');
- style.textContent=`.sound-toggle{border:1px solid #37e7ff99;border-radius:999px;background:#11132a;color:#baf8ff;padding:7px 11px;font-size:10px;font-weight:900;letter-spacing:1px;cursor:pointer;box-shadow:0 0 12px #37e7ff33}.login-welcome{justify-content:space-between!important;padding:0 12px}.login-welcome .sound-toggle{margin-left:auto}.topbar .sound-toggle{margin-left:auto;margin-right:10px}.login-avatar{object-fit:contain!important;background:linear-gradient(145deg,#17102d,#07101f)}`;
+ style.textContent=`.sound-toggle{border:1px solid #37e7ff99;border-radius:999px;background:#11132a;color:#baf8ff;padding:7px 11px;font-size:10px;font-weight:900;letter-spacing:1px;cursor:pointer;box-shadow:0 0 12px #37e7ff33}.login-welcome{justify-content:space-between!important;padding:0 12px}.login-welcome .sound-toggle{margin-left:auto}.topbar .sound-toggle{margin-left:auto;margin-right:10px}.login-avatar{object-fit:cover!important;background:linear-gradient(145deg,#17102d,#07101f)}`;
  document.head.appendChild(style);
  let soundOn=localStorage.getItem('sm_team_sound')!=='off',audio=null,lastSpoken='';
  const AC=window.AudioContext||window.webkitAudioContext;
