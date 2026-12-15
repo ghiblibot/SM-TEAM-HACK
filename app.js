@@ -1,4 +1,4 @@
-const API_BASE='https://sm-team-hack.mdmubinsardar615.workers.dev';
+const API_BASE='https://sm-team-hack.akifahmmedmubinsardar.workers.dev';
 const $=s=>document.querySelector(s);
 const loginView=$('#loginView'),dashboardView=$('#dashboardView');
 let deferredPrompt=null;
