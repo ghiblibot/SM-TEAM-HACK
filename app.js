@@ -19,12 +19,17 @@ if($('#loginForm'))$('#loginForm').remove();
 const scene=$('.intro-scene');if(scene&&!scene.querySelector('.rising-envelope')){const env=document.createElement('span');env.className='rising-envelope';env.textContent='✉';scene.appendChild(env)}
 if(loginView)loginView.classList.remove('hidden');
 loadDashboard();rotateMessage();setInterval(rotateMessage,5000);
-// Open dashboard at the exact moment the character starts opening the bag.
+// Reveal the dashboard exactly when the character begins the bag-opening pull.
 let introFinished=false;
 function finishIntro(){if(introFinished)return;introFinished=true;showDashboard();}
 const bag=$('.animated-bag');
-if(bag){bag.addEventListener('animationstart',event=>{if(event.animationName==='bag-open')finishIntro();},{once:true});}
-window.setTimeout(finishIntro,7600); // failsafe: bag-opening point in the intro
-if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)finishIntro();
+if(bag){
+  bag.addEventListener('animationstart',event=>{
+    if(event.animationName==='bag-open')finishIntro();
+  });
+}
+// CSS starts the bag-opening/pulling motion at 6.85s. This is only a fallback
+// for browsers that do not dispatch animationstart (including reduced-motion mode).
+window.setTimeout(finishIntro,6850);
 setInterval(loadDashboard,30000);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
