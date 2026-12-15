@@ -320,6 +320,29 @@ export default {
         return response;
       }
 
+      // PUBLIC READ-ONLY DASHBOARD API shared by Pages and the Termux companion.
+      if (path === "/api/public/summary" && req.method === "GET") {
+        const cache = caches.default;
+        const cacheKey = new Request(new URL("/api/public/summary", url.origin).toString(), { method: "GET" });
+        const cached = await cache.match(cacheKey);
+        if (cached) return cached;
+        if (!env.DB) return json({ error: "Database not connected." }, 503);
+        const [history, signals] = await Promise.all([
+          env.DB.prepare("SELECT period_id, result_number, big_small, color_result, result_at FROM periods ORDER BY rowid DESC LIMIT 10").all(),
+          env.DB.prepare("SELECT period_id, prediction, confidence, actual_result, status, created_at FROM signals ORDER BY id DESC LIMIT 10").all()
+        ]);
+        const rows = signals.results || [];
+        const response = new Response(JSON.stringify({
+          signal: rows[0] || null,
+          signals: rows,
+          history: history.results || [],
+          nextPeriod: null,
+          notice: rows.length ? "Latest stored website signal." : "No website signal is available."
+        }), { status: 200, headers: { ...CORS, "content-type": "application/json", "cache-control": "public, max-age=45" } });
+        await cache.put(cacheKey, response.clone());
+        return response;
+      }
+
       // MARKET API TEST
 
       if (path === "/api/test-market" && req.method === "GET") {
