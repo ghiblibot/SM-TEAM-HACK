@@ -49,7 +49,14 @@ const install=$('#installBtn');
 if(install)install.onclick=async()=>{if(deferredPrompt){await deferredPrompt.prompt();deferredPrompt=null}else alert('Use your browser menu → Add to Home screen.');menu.classList.add('hidden')};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e});
 deviceInfo();
-show(dashboardView);
+// Welcome-only intro: keep the existing title/character/bag animation, then open the dashboard.
+document.body.classList.add('login-screen');
+const introForm=$('#loginForm'); if(introForm) introForm.remove();
+['.login-prompt','.photo-frame','.tiny'].forEach(sel=>{const el=$(sel);if(el)el.remove()});
+const introScene=$('.intro-scene');
+if(introScene&&!introScene.querySelector('.rising-envelope')){const envelope=document.createElement('span');envelope.className='rising-envelope';envelope.textContent='✉';introScene.appendChild(envelope)}
+show(loginView);
 loadDashboard();
+window.setTimeout(()=>{document.body.classList.remove('login-screen');show(dashboardView)},8200);
 setInterval(loadDashboard,30000);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
