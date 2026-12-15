@@ -290,6 +290,12 @@ export default {
       // PUBLIC READ-ONLY SIGNAL FOR THE TERMUX COMPANION
       // Exposes only the latest signal fields; no login token or write access.
       if (path === "/api/public/signal" && req.method === "GET") {
+        // Cache the public signal briefly so Termux clients do not read D1 on every poll.
+        const cache = caches.default;
+        const cacheKey = new Request(new URL("/api/public/signal", url.origin).toString(), { method: "GET" });
+        const cached = await cache.match(cacheKey);
+        if (cached) return cached;
+
         if (!env.DB) return json({ error: "Database not connected." }, 503);
         const signal = await env.DB.prepare(`
           SELECT period_id, prediction, confidence, status, created_at
@@ -297,11 +303,21 @@ export default {
           ORDER BY id DESC
           LIMIT 1
         `).first();
-        return json({
+
+        const response = new Response(JSON.stringify({
           signal: signal || null,
           nextPeriod: null,
           notice: signal ? "Latest stored website signal." : "No website signal is available."
+        }), {
+          status: 200,
+          headers: {
+            ...CORS,
+            "content-type": "application/json",
+            "cache-control": "public, max-age=45"
+          }
         });
+        await cache.put(cacheKey, response.clone());
+        return response;
       }
 
       // MARKET API TEST
