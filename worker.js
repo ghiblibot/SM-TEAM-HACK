@@ -287,6 +287,23 @@ export default {
         });
       }
 
+      // PUBLIC READ-ONLY SIGNAL FOR THE TERMUX COMPANION
+      // Exposes only the latest signal fields; no login token or write access.
+      if (path === "/api/public/signal" && req.method === "GET") {
+        if (!env.DB) return json({ error: "Database not connected." }, 503);
+        const signal = await env.DB.prepare(`
+          SELECT period_id, prediction, confidence, status, created_at
+          FROM signals
+          ORDER BY id DESC
+          LIMIT 1
+        `).first();
+        return json({
+          signal: signal || null,
+          nextPeriod: null,
+          notice: signal ? "Latest stored website signal." : "No website signal is available."
+        });
+      }
+
       // MARKET API TEST
 
       if (path === "/api/test-market" && req.method === "GET") {
