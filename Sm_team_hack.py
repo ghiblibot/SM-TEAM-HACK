@@ -6,7 +6,7 @@ from urllib.error import HTTPError, URLError
 
 LOCAL_PASSWORD = "Sm_team_hack1"
 API = "https://sm-team-hack-test-api.mdmubinsardar615.workers.dev"
-POLL = 3
+POLL = 30
 R="\033[0m"; C="\033[96m"; G="\033[92m"; Y="\033[93m"; B="\033[94m"; M="\033[95m"; W="\033[97m"; DIM="\033[2m"
 
 def masked_input(prompt):
@@ -82,7 +82,7 @@ def dashboard():
         if sig.get("status"): print("\n          "+DIM+"STATUS: "+str(sig["status"]).upper()+R)
         if error: print("\n "+Y+str(error)+R)
         print(C+"\n"+"─"*46+R)
-        print(DIM+"  Refreshing every 3 seconds | CTRL+C to exit"+R)
+        print(DIM+"  Refreshing every 30 seconds | CTRL+C to exit"+R)
         time.sleep(POLL)
 
 def main():
