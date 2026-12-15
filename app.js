@@ -1,6 +1,6 @@
 const API_BASE='https://sm-team-hack-test-api.mdmubinsardar615.workers.dev';
 const $=s=>document.querySelector(s);
-const dashboardView=$('#dashboardView'),adminView=$('#adminView');
+const loginView=$('#loginView'),dashboardView=$('#dashboardView'),adminView=$('#adminView');
 let deferredPrompt=null;
 const messages=['WELCOME TO SM TEAM HACK BD!'];
 function deviceInfo(){
@@ -11,7 +11,7 @@ function deviceInfo(){
  if(details)details.textContent=navigator.platform+' • '+platform+' (best-effort browser information)';
 }
 function show(view){
- [dashboardView,adminView].forEach(v=>v&&v.classList.add('hidden'));
+ [loginView,dashboardView,adminView].forEach(v=>v&&v.classList.add('hidden'));
  view&&view.classList.remove('hidden');
 }
 function renderRows(selector,rows,keys){
