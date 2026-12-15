@@ -19,12 +19,12 @@ if($('#loginForm'))$('#loginForm').remove();
 const scene=$('.intro-scene');if(scene&&!scene.querySelector('.rising-envelope')){const env=document.createElement('span');env.className='rising-envelope';env.textContent='✉';scene.appendChild(env)}
 if(loginView)loginView.classList.remove('hidden');
 loadDashboard();rotateMessage();setInterval(rotateMessage,5000);
-// Open dashboard as soon as the envelope finishes rising from the opened bag.
+// Open dashboard at the exact moment the character starts opening the bag.
 let introFinished=false;
 function finishIntro(){if(introFinished)return;introFinished=true;showDashboard();}
-const envelope=$('.rising-envelope');
-if(envelope){envelope.addEventListener('animationend',finishIntro,{once:true});}
-window.setTimeout(finishIntro,9000); // failsafe if animation events are suppressed
+const bag=$('.animated-bag');
+if(bag){bag.addEventListener('animationstart',event=>{if(event.animationName==='bag-open')finishIntro();},{once:true});}
+window.setTimeout(finishIntro,7600); // failsafe: bag-opening point in the intro
 if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)finishIntro();
 setInterval(loadDashboard,30000);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
