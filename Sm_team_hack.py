@@ -44,7 +44,7 @@ def login():
         print(Y+"\n  Incorrect Termux password."+R); time.sleep(1.4)
 
 def get_signal():
-    req=Request(API+"/api/public/signal",headers={"Accept":"application/json","User-Agent":"SM-TEAM-BD-HACK-Termux/2.1"})
+    req=Request(API+"/api/public/summary",headers={"Accept":"application/json","User-Agent":"SM-TEAM-BD-HACK-Termux/2.1"})
     try:
         with urlopen(req,timeout=12) as r:
             return r.status,json.loads(r.read().decode() or "{}")
