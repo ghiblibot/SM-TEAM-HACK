@@ -299,6 +299,31 @@ export default {
         });
       }
 
+      // PUBLIC READ-ONLY SIGNAL API (shared by website dashboard and Termux Python)
+      if (path === "/api/public/signal" && req.method === "GET") {
+        if (!env.DB) return json({ error: "Database not connected." }, 503);
+        const [latest, history] = await Promise.all([
+          env.DB.prepare(`
+            SELECT period_id, prediction, confidence, actual_result, status, created_at
+            FROM signals
+            ORDER BY id DESC
+            LIMIT 1
+          `).first(),
+          env.DB.prepare(`
+            SELECT period_id, prediction, confidence, actual_result, status, created_at
+            FROM signals
+            ORDER BY id DESC
+            LIMIT 10
+          `).all()
+        ]);
+        return json({
+          ok: true,
+          signal: latest || null,
+          signals: history.results || [],
+          notice: latest ? "Latest saved signal from the central database." : "WAITING FOR SIGNAL"
+        });
+      }
+
       // SINGLE PASSWORD LOGIN: ADMIN OR MEMBER ROLE
 
       if (path === "/api/login" && req.method === "POST") {
